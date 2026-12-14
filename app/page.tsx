@@ -15,6 +15,7 @@ import { exists, unlock } from '@/lib/vault.mjs';
 import { cloud, type Drive } from '@/lib/drive';
 import Workspace from './workspace';
 
+import { forget, idleLimit, remaining, touch } from '@/lib/session';
 import { Brand } from './brand';
 
 export default function Home() {
@@ -45,11 +46,37 @@ export default function Home() {
     exists()
       .then(setHasVault)
       .catch(() => setError('Allow browser storage to use the device vault.'));
-    const sub = client?.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT')
+    if (!client) return;
+    let cancelled = false;
+    const sub = client.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        cancelled = true;
+        setBusy(false);
+        forget();
         setDrive((current) => (current?.local ? current : undefined));
+      }
     });
-    return () => sub?.data.subscription.unsubscribe();
+    async function resume() {
+      if (!client || !(remaining() > 0)) return;
+      setBusy(true);
+      try {
+        const { data, error } = await client.auth.getUser();
+        if (!cancelled && !error && data.user && remaining() > 0)
+          setDrive(cloud(client, data.user.id));
+      } catch {
+        if (!cancelled)
+          setError(
+            'Could not reconnect. Check your connection or sign in again.',
+          );
+      } finally {
+        if (!cancelled) setBusy(false);
+      }
+    }
+    void resume();
+    return () => {
+      cancelled = true;
+      sub.data.subscription.unsubscribe();
+    };
   }, [client]);
 
   function lock() {
@@ -65,16 +92,32 @@ export default function Home() {
   useEffect(() => {
     if (!drive) return;
     let timer: ReturnType<typeof setTimeout>;
-    const reset = () => {
+    let localDeadline = Date.now() + idleLimit;
+    const check = (activity = false) => {
+      const left = drive.local ? localDeadline - Date.now() : remaining();
+      if (!(left > 0)) {
+        lock();
+        return;
+      }
+      if (activity) {
+        if (drive.local) localDeadline = Date.now() + idleLimit;
+        else touch();
+      }
       clearTimeout(timer);
-      timer = setTimeout(lock, 15 * 60 * 1000);
+      timer = setTimeout(() => check(), activity ? idleLimit : left);
     };
+    const reset = () => check(true);
+    const wake = () => check();
     const events = ['keydown', 'pointerdown', 'wheel', 'touchstart'];
-    reset();
+    check();
     events.forEach((event) => window.addEventListener(event, reset));
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('pageshow', wake);
     return () => {
       clearTimeout(timer);
       events.forEach((event) => window.removeEventListener(event, reset));
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('pageshow', wake);
     };
   }, [drive]);
 
@@ -112,7 +155,17 @@ export default function Home() {
           email: email.trim(),
           password,
         });
-        if (error || !data.user) throw new Error();
+        if (error || !data.user) {
+          setError(
+            error?.code === 'email_not_confirmed'
+              ? 'Confirm your email first, then return here to sign in.'
+              : error?.code === 'invalid_credentials'
+                ? 'Email or password is incorrect. Use your cloud account, not your device passphrase.'
+                : 'Could not sign in. Check your connection and try again.',
+          );
+          return;
+        }
+        touch();
         setDrive(cloud(client, data.user.id));
       } else {
         if (creating && password !== form.get('confirm')) {

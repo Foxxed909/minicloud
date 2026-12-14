@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { listFiles, objectPath, previewUrl } from './files.mjs';
+import { expire, forget, remaining } from './session';
 import { BUCKET } from './supabase';
 
 export type Item = {
@@ -46,7 +47,11 @@ export function cloud(client: SupabaseClient, uid: string): Drive {
   return {
     local: false,
     close() {
-      void client.auth.signOut({ scope: 'local' });
+      expire();
+      const cleanup = () => {
+        if (!(remaining() > 0)) forget();
+      };
+      void client.auth.signOut({ scope: 'local' }).then(cleanup, cleanup);
     },
     async list() {
       const objects = await listFiles(uid, async (offset, limit) => {
