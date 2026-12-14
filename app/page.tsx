@@ -5,9 +5,9 @@ import {
   Cloud, Upload, File, Image, Trash2, Download, Lock, LogOut, X,
   FileText, Film, Music, Archive, Loader2, AlertCircle,
 } from 'lucide-react';
-import { supabase, BUCKET, isSupabaseConfigured } from '@/lib/supabase';
+import { createStorageClient, BUCKET } from '@/lib/supabase';
+import { listFiles, objectPath, previewUrl } from '@/lib/files.mjs';
 
-const PASSWORD = '100012';
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB (Supabase free tier)
 
 interface StoredFile {
@@ -15,7 +15,6 @@ interface StoredFile {
   name: string;
   type: string;
   size: number;
-  url: string;
   path: string;
   uploadedAt: string;
 }
@@ -47,85 +46,127 @@ function guessMime(name: string): string {
 }
 
 export default function Home() {
-  const [authenticated, setAuthenticated] = useState(false);
+  const [supabase] = useState(createStorageClient);
+  const [uid, setUid] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const { data } = supabase.auth.onAuthStateChange((_, session) => {
+      setUid(session?.user.id ?? '');
+      setPassword('');
+    });
+    return () => data.subscription.unsubscribe();
+  }, [supabase]);
+
+  if (!supabase) return <main role="alert">Configure Supabase HTTPS URL and public key before signing in.</main>;
+  if (uid) return <Drive key={uid} uid={uid} supabase={supabase} />;
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (result.error) setError('Sign-in failed. Check your email and password.');
+    } catch {
+      setError('Unable to sign in. Try again.');
+    } finally {
+      setBusy(false);
+      setPassword('');
+    }
+  }
+
+    return (
+      <div style={styles.loginContainer}>
+        <div style={styles.loginCard}>
+          <div style={styles.logo}>
+            <Cloud size={48} color="#6366f1" />
+            <h1 style={{ marginTop: 16, fontSize: 28, fontWeight: 700 }}>Minicloud</h1>
+            <p style={{ color: 'var(--text-muted)', marginTop: 8 }}>Sign in to your private storage</p>
+          </div>
+          <form onSubmit={handleLogin} style={{ marginTop: 32 }}>
+            <input type="email" aria-label="Email" required autoComplete="username" placeholder="Email"
+              value={email} onChange={e => setEmail(e.target.value)} style={{ ...styles.input, marginBottom: 12 }} />
+            <div style={{ position: 'relative' }}>
+              <Lock size={18} style={{ position: 'absolute', left: 14, top: 14, color: 'var(--text-muted)' }} />
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Password"
+                style={styles.input}
+                required autoComplete="current-password" aria-label="Password"
+              />
+            </div>
+            {error && <p style={{ color: 'var(--danger)', marginTop: 12, fontSize: 14 }}>{error}</p>}
+            <button type="submit" disabled={busy} style={styles.primaryBtn}>
+              {busy ? 'Signing in…' : 'Sign in'}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+function Drive({ uid, supabase }: { uid: string; supabase: NonNullable<ReturnType<typeof createStorageClient>> }) {
   const [error, setError] = useState('');
   const [files, setFiles] = useState<StoredFile[]>([]);
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [preview, setPreview] = useState<StoredFile | null>(null);
-  const [configError, setConfigError] = useState(false);
+  const [preview, setPreview] = useState<(StoredFile & { url: string }) | null>(null);
+  const pending = useRef(false);
+  const [signingOut, setSigningOut] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadFiles = useCallback(async () => {
-    if (!isSupabaseConfigured()) {
-      setConfigError(true);
-      return;
-    }
     setLoading(true);
     try {
-      const { data, error: listError } = await supabase.storage.from(BUCKET).list('', {
-        limit: 200,
-        sortBy: { column: 'created_at', order: 'desc' },
-      });
-      if (listError) throw listError;
-
-      const items: StoredFile[] = (data || [])
-        .filter((f) => f.name && f.id)
-        .map((f) => {
-          const { data: urlData } = supabase.storage.from(BUCKET).getPublicUrl(f.name);
-          return {
-            id: f.id || f.name,
-            name: f.name,
-            type: f.metadata?.mimetype || guessMime(f.name),
-            size: f.metadata?.size || 0,
-            url: urlData.publicUrl,
-            path: f.name,
-            uploadedAt: f.created_at || new Date().toISOString(),
-          };
+      setFiles(await listFiles(uid, async (offset, limit) => {
+        const { data, error } = await supabase.storage.from(BUCKET).list(uid, {
+          limit, offset, sortBy: { column: 'name', order: 'asc' },
         });
-      setFiles(items);
-    } catch (err) {
-      console.error('Failed to list files:', err);
-      setError('Could not load files. Check bucket policies.');
+        if (error) throw error;
+        return data;
+      }));
+    } catch {
+      setError('Could not load files. Check your connection and storage policies.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [uid, supabase]);
 
-  useEffect(() => {
-    const saved = localStorage.getItem('minicloud_auth');
-    if (saved === 'true') {
-      setAuthenticated(true);
-      loadFiles();
+  useEffect(() => { void loadFiles(); }, [loadFiles]);
+
+  async function handleLogout() {
+    setSigningOut(true);
+    const timeout = setTimeout(() => window.location.reload(), 4000);
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } finally {
+      clearTimeout(timeout);
+      // Discard the in-memory session even if revocation failed offline.
+      window.location.reload();
     }
-  }, [loadFiles]);
+  }
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (password === PASSWORD) {
-      setAuthenticated(true);
-      localStorage.setItem('minicloud_auth', 'true');
-      setError('');
-      loadFiles();
-    } else {
-      setError('Incorrect password');
+  async function showPreview(file: StoredFile) {
+    try {
+      const url = await previewUrl(supabase.storage.from(BUCKET), file.path);
+      setPreview({ ...file, url });
+    } catch {
+      setError('Preview unavailable. Please retry.');
     }
-  };
-
-  const handleLogout = () => {
-    setAuthenticated(false);
-    localStorage.removeItem('minicloud_auth');
-    setPassword('');
-    setFiles([]);
-  };
+  }
 
   const processFiles = async (fileList: FileList | File[]) => {
-    if (!isSupabaseConfigured()) {
-      alert('Supabase is not configured. Add env vars first.');
-      return;
-    }
+    if (pending.current) return;
+    pending.current = true;
     setUploading(true);
     setError('');
     try {
@@ -134,14 +175,11 @@ export default function Home() {
           alert(`${file.name} is too large (max 50MB)`);
           continue;
         }
-        // Unique path to avoid collisions
-        const safeName = file.name.replace(/[^a-zA-Z0-9._\-]/g, '_');
-        const path = `${Date.now()}_${safeName}`;
-
+        const path = objectPath(uid, file.name);
         const { error: uploadError } = await supabase.storage
           .from(BUCKET)
           .upload(path, file, {
-            cacheControl: '3600',
+            cacheControl: '0',
             upsert: false,
             contentType: file.type || guessMime(file.name),
           });
@@ -156,6 +194,7 @@ export default function Home() {
       console.error(err);
       setError('Upload failed');
     } finally {
+      pending.current = false;
       setUploading(false);
     }
   };
@@ -172,52 +211,28 @@ export default function Home() {
       const { error: delError } = await supabase.storage.from(BUCKET).remove([file.path]);
       if (delError) throw delError;
       setFiles((prev) => prev.filter((f) => f.id !== file.id));
-      if (preview?.id === file.id) setPreview(null);
+      setPreview(current => current?.id === file.id ? null : current);
     } catch (err) {
       console.error(err);
       alert('Failed to delete file');
     }
   };
 
-  const handleDownload = (file: StoredFile) => {
-    const a = document.createElement('a');
-    a.href = file.url;
-    a.download = file.name.replace(/^\d+_/, ''); // strip timestamp prefix for nicer name
-    a.target = '_blank';
-    a.rel = 'noopener';
-    a.click();
-  };
-
-  if (!authenticated) {
-    return (
-      <div style={styles.loginContainer}>
-        <div style={styles.loginCard}>
-          <div style={styles.logo}>
-            <Cloud size={48} color="#6366f1" />
-            <h1 style={{ marginTop: 16, fontSize: 28, fontWeight: 700 }}>Minicloud</h1>
-            <p style={{ color: 'var(--text-muted)', marginTop: 8 }}>Enter password to access</p>
-          </div>
-          <form onSubmit={handleLogin} style={{ marginTop: 32 }}>
-            <div style={{ position: 'relative' }}>
-              <Lock size={18} style={{ position: 'absolute', left: 14, top: 14, color: 'var(--text-muted)' }} />
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Password"
-                style={styles.input}
-                autoFocus
-              />
-            </div>
-            {error && <p style={{ color: 'var(--danger)', marginTop: 12, fontSize: 14 }}>{error}</p>}
-            <button type="submit" style={styles.primaryBtn}>
-              Unlock
-            </button>
-          </form>
-        </div>
-      </div>
-    );
+  async function handleDownload(file: StoredFile) {
+    try {
+      const { data, error } = await supabase.storage.from(BUCKET).download(file.path);
+      if (error || !data) throw new Error();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(data);
+      a.download = file.name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    } catch {
+      setError('Download failed. Please retry.');
+    }
   }
+
+  if (signingOut) return <main>Signing out…</main>;
 
   return (
     <div style={styles.app}>
@@ -233,18 +248,7 @@ export default function Home() {
       </header>
 
       <main style={styles.main}>
-        {configError && (
-          <div style={styles.alert}>
-            <AlertCircle size={20} />
-            <div>
-              <strong>Supabase not configured</strong>
-              <p style={{ marginTop: 4, fontSize: 13, color: 'var(--text-muted)' }}>
-                Add <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> in Vercel env vars, then redeploy.
-              </p>
-            </div>
-          </div>
-        )}
-
+        {error && <div role="alert" style={styles.alert}><AlertCircle size={20} />{error}</div>}
         <div
           style={{
             ...styles.dropzone,
@@ -261,7 +265,7 @@ export default function Home() {
             type="file"
             multiple
             style={{ display: 'none' }}
-            onChange={(e) => e.target.files && processFiles(e.target.files)}
+            onChange={(e) => { if (e.target.files) void processFiles(Array.from(e.target.files)); e.target.value = ""; }}
           />
           {uploading ? (
             <Loader2 size={40} color="#6366f1" style={{ animation: 'spin 1s linear infinite' }} />
@@ -286,16 +290,12 @@ export default function Home() {
         {!loading && files.length > 0 && (
           <div style={styles.fileGrid}>
             {files.map((file) => {
-              const displayName = file.name.replace(/^\d+_/, '');
+              const displayName = file.name;
               return (
                 <div key={file.id} style={styles.fileCard}>
-                  <div style={styles.filePreview} onClick={() => setPreview(file)}>
+                  <div style={styles.filePreview} onClick={() => showPreview(file)}>
                     {file.type.startsWith('image/') ? (
-                      <img
-                        src={file.url}
-                        alt={displayName}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
+                      <Thumbnail file={file} client={supabase} />
                     ) : (
                       <div style={{ color: 'var(--accent)' }}>{getIcon(file.type)}</div>
                     )}
@@ -324,7 +324,7 @@ export default function Home() {
           </div>
         )}
 
-        {!loading && !configError && files.length === 0 && (
+        {!loading && !error && files.length === 0 && (
           <p style={{ textAlign: 'center', color: 'var(--text-muted)', marginTop: 48 }}>
             No files yet. Upload something to get started!
           </p>
@@ -350,7 +350,7 @@ export default function Home() {
             ) : (
               <div style={{ textAlign: 'center', padding: 40 }}>
                 {getIcon(preview.type)}
-                <p style={{ marginTop: 16 }}>{preview.name.replace(/^\d+_/, '')}</p>
+                <p style={{ marginTop: 16 }}>{preview.name}</p>
                 <button
                   onClick={() => handleDownload(preview)}
                   style={{ ...styles.primaryBtn, marginTop: 16, width: 'auto', padding: '10px 24px' }}
@@ -360,7 +360,7 @@ export default function Home() {
               </div>
             )}
             <p style={{ marginTop: 12, color: 'var(--text-muted)', fontSize: 14 }}>
-              {preview.name.replace(/^\d+_/, '')}
+              {preview.name}
             </p>
           </div>
         </div>
@@ -535,3 +535,17 @@ const styles: Record<string, React.CSSProperties> = {
     justifyContent: 'center',
   },
 };
+
+function Thumbnail({ file, client }: { file: StoredFile; client: NonNullable<ReturnType<typeof createStorageClient>> }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    let active = true;
+    previewUrl(client.storage.from(BUCKET), file.path)
+      .then(value => { if (active) setUrl(value); })
+      .catch(() => { if (active) setUrl(''); });
+    return () => { active = false; };
+  }, [client, file.path]);
+  return url ? <img src={url} alt={file.name} onError={() => setUrl('')}
+    style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : getIcon(file.type);
+}
+

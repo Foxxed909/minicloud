@@ -1,71 +1,49 @@
 # Minicloud
 
-Password-protected personal cloud for images, files, and more — backed by **Supabase Storage** (free tier).
+Personal file storage using Next.js and Supabase Auth and Storage. Sign in with email
+and password. Sessions stay in memory, so refreshing the page requires a new login.
+Image, video and audio previews use five-minute bearer links. Anyone with a copied
+link can use it until expiry, even after logout. Downloads use the authenticated API.
 
-**App password:** `100012`
+## Before deploying Phase 1
 
-## Features
+The old shared password was public. Retire it and change it anywhere it was reused.
+A code deployment alone cannot secure the old bucket. Treat earlier uploads as
+potentially exposed. Review access logs and back up objects through an administrator
+account. Never place service-role or secret keys in the frontend.
 
-- Password-protected access
-- Drag & drop / click to upload
-- Real cloud storage via Supabase (persists across devices)
-- Preview images, video, audio
-- Download & delete
-- Up to 50 MB per file (Supabase free plan)
+1. In a dedicated Supabase project, disable public signup and anonymous sign-in.
+   Review existing accounts, enable email/password login and create the intended
+   confirmed user in the Auth dashboard. Every regular account gets its own folder.
+2. In Storage, create or edit the **minicloud** bucket. Turn Public off and set a
+   bucket file size limit of 50 MiB (52,428,800 bytes) or less. Keep it private.
+   For an existing installation, remove the old permissive object grants immediately
+   after reviewing which buckets they cover. The old guide named them Public read,
+   Public upload and Public delete. Public URLs may have been cached.
+3. Run [private-storage.sql](supabase/private-storage.sql) in the SQL editor as an
+   administrator. It aborts if bucket settings are unsafe. It does not move or
+   delete objects. Restrictive policies constrain even overlapping permissive
+   policies for this bucket. Only non-anonymous owners can list, read, upload
+   and delete their own objects. Updates are blocked.
+4. Copy .env.example to .env.local. Set NEXT_PUBLIC_SUPABASE_URL to the project
+   HTTPS URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to its publishable or legacy anon
+   key. Configure the same values on Vercel and rebuild.
+5. Use Node.js 22 or 24. Run `npm ci`, `npm test`, `npm run build` and
+   `npm start` (or `npm run dev` for development).
 
-## 1. Create a free Supabase project
+## Verify before cutover
 
-1. Go to [supabase.com](https://supabase.com) → **New project**
-2. Note your **Project URL** and **anon public** key (Settings → API)
+In staging, upload a disposable file as user A. Confirm preview, download and
+delete work. Check that a signed URL expires and that a public URL cannot
+retrieve it. With a separate user B and again signed out, verify that listing,
+downloading, signing and deleting A's object are denied. Verify the server rejects
+oversized files. The automated tests use embedded PostgreSQL with simulated
+Supabase claims. They do not exercise the hosted Storage API.
 
-## 2. Create the storage bucket
+## Existing files and rollback
 
-1. In Supabase Dashboard → **Storage** → **New bucket**
-2. Name: `minicloud`
-3. Turn **Public bucket** **ON** (so files can be viewed/downloaded via URL)
-4. Create bucket
-
-## 3. Add storage policies (required for uploads)
-
-Go to **Storage** → **Policies** → for the `minicloud` bucket, add these policies (or run in SQL Editor):
-
-```sql
--- Allow public read
-CREATE POLICY "Public read"
-ON storage.objects FOR SELECT
-USING (bucket_id = 'minicloud');
-
--- Allow public upload
-CREATE POLICY "Public upload"
-ON storage.objects FOR INSERT
-WITH CHECK (bucket_id = 'minicloud');
-
--- Allow public delete
-CREATE POLICY "Public delete"
-ON storage.objects FOR DELETE
-USING (bucket_id = 'minicloud');
-```
-
-(These keep the app simple; the UI is still password-gated. For tighter security later, switch to authenticated policies.)
-
-## 4. Environment variables
-
-In Vercel → Project → **Settings** → **Environment Variables**, add:
-
-| Name | Value |
-|------|-------|
-| `NEXT_PUBLIC_SUPABASE_URL` | `https://xxxx.supabase.co` |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | your anon key |
-
-Redeploy after saving.
-
-Locally, copy `.env.example` to `.env.local` and fill in the same values.
-
-## 5. Deploy / run
-
-```bash
-npm install
-npm run dev
-```
-
-Or push to `main` and let Vercel deploy (after fixing Output Directory to empty / Next.js preset).
+Root-level files from the shared app have no verified account mapping and are
+hidden. An administrator should verify ownership, export via the Storage API and
+re-upload through the correct account. Compare content and counts before any
+cleanup. If rollout fails, take the app offline, keep the bucket private and
+retain the restrictive policies and backups. Never restore the public grants.
