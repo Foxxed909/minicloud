@@ -1,0 +1,15 @@
+{
+  "name": "Minicloud",
+  "short_name": "Minicloud",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#5844d8",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
