@@ -25,6 +25,8 @@ export default function Home() {
   const [backup, setBackup] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [register, setRegister] = useState(false);
+  const [sent, setSent] = useState(false);
   const [email, setEmail] = useState('');
 
   useEffect(() => {
@@ -54,6 +56,8 @@ export default function Home() {
     drive?.close();
     setDrive(undefined);
     setBackup(null);
+    setRegister(false);
+    setSent(false);
     setEmail('');
     setError('');
   }
@@ -84,6 +88,26 @@ export default function Home() {
     setError('');
     try {
       if (remote && client) {
+        if (register) {
+          if (password !== form.get('confirm')) {
+            setError('Passwords do not match.');
+            return;
+          }
+          const { error } = await client.auth.signUp({
+            email: email.trim(),
+            password,
+            options: { emailRedirectTo: window.location.origin + '/' },
+          });
+          if (error) {
+            setError(
+              'Setup failed. Use the authorized email, or sign in if you already registered.',
+            );
+            return;
+          }
+          setRegister(false);
+          setSent(true);
+          return;
+        }
         const { data, error } = await client.auth.signInWithPassword({
           email: email.trim(),
           password,
@@ -128,6 +152,8 @@ export default function Home() {
                 aria-pressed={remote}
                 onClick={() => {
                   setRemote(true);
+                  setRegister(false);
+                  setSent(false);
                   setError('');
                 }}
               >
@@ -138,6 +164,8 @@ export default function Home() {
                 aria-pressed={!remote}
                 onClick={() => {
                   setRemote(false);
+                  setRegister(false);
+                  setSent(false);
                   setError('');
                 }}
               >
@@ -151,7 +179,9 @@ export default function Home() {
           </div>
           <h1>
             {remote
-              ? 'Welcome back'
+              ? register
+                ? 'Set up cloud access'
+                : 'Welcome back'
               : backup
                 ? 'Restore your vault'
                 : hasVault
@@ -160,7 +190,11 @@ export default function Home() {
           </h1>
           <p>
             {remote
-              ? 'Sign in with your Minicloud account.'
+              ? register
+                ? 'Use the email authorized for this private drive.'
+                : sent
+                  ? 'Check your email for the confirmation link. After confirming, return here to sign in.'
+                  : 'Sign in with your Minicloud account.'
               : backup
                 ? backup.name
                 : hasVault
@@ -169,7 +203,7 @@ export default function Home() {
           </p>
           <form
             method="post"
-            key={String(remote) + String(!!backup)}
+            key={String(remote) + String(!!backup) + String(register)}
             onSubmit={submit}
           >
             {remote && (
@@ -190,22 +224,28 @@ export default function Home() {
                 name="password"
                 type="password"
                 required
-                minLength={creating ? 12 : 1}
-                autoComplete={creating ? 'new-password' : 'current-password'}
+                minLength={creating || register ? 12 : 1}
+                autoComplete={
+                  creating || register ? 'new-password' : 'current-password'
+                }
                 placeholder={
-                  creating ? 'At least 12 characters' : '••••••••••••'
+                  creating || register
+                    ? 'At least 12 characters'
+                    : '••••••••••••'
                 }
               />
             </label>
-            {creating && (
+            {(creating || register) && (
               <label>
-                Confirm passphrase
+                {register ? 'Confirm password' : 'Confirm passphrase'}
                 <input
                   name="confirm"
                   type="password"
                   required
                   autoComplete="new-password"
-                  placeholder="Repeat your passphrase"
+                  placeholder={
+                    register ? 'Repeat your password' : 'Repeat your passphrase'
+                  }
                 />
               </label>
             )}
@@ -227,15 +267,33 @@ export default function Home() {
               {busy
                 ? 'Working…'
                 : remote
-                  ? 'Sign in'
+                  ? register
+                    ? 'Send confirmation email'
+                    : 'Sign in'
                   : backup
                     ? 'Restore backup'
-                    : creating
-                      ? 'Create vault'
-                      : 'Unlock vault'}{' '}
+                    : hasVault === undefined
+                      ? 'Checking storage…'
+                      : creating
+                        ? 'Create vault'
+                        : 'Unlock vault'}{' '}
               <ArrowRight size={18} />
             </button>
           </form>
+          {remote && process.env.NEXT_PUBLIC_MINICLOUD_SETUP === 'enabled' && (
+            <button
+              type="button"
+              className="import"
+              disabled={busy}
+              onClick={() => {
+                setRegister(!register);
+                setError('');
+                setSent(false);
+              }}
+            >
+              {register ? 'Back to sign in' : 'First time? Set up cloud access'}
+            </button>
+          )}
           {!remote &&
             hasVault === false &&
             (backup ? (
