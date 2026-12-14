@@ -35,7 +35,7 @@ Cloud objects use Supabase access controls and are readable by the project
 administrator. Device vault encryption applies only to local data and backups.
 
 Personal file storage using Next.js and Supabase Auth and Storage. Sign in with email
-and password. Sessions stay in memory, so refreshing the page requires a new login.
+and password. Cloud sessions persist in browser storage until Lock or 15 minutes of inactivity. On reload the app checks the current user with Supabase before opening the drive. Device keys stay in memory only.
 Image, video and audio previews use five-minute bearer links. Anyone with a copied
 link can use it until expiry, even after logout. Downloads use the authenticated API.
 

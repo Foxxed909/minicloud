@@ -35,6 +35,12 @@ test('cloud sign-in, protected upload, download and logout against a mock Supaba
       });
     if (req.headers().authorization !== 'Bearer access')
       failures.push(endpoint);
+    if (endpoint === '/auth/v1/user')
+      return respond({
+        id: uid,
+        email: 'test@example.com',
+        role: 'authenticated',
+      });
     if (endpoint === '/auth/v1/logout') {
       loggedOut = true;
       return route.fulfill({ status: 204 });
@@ -78,6 +84,8 @@ test('cloud sign-in, protected upload, download and logout against a mock Supaba
   await page.locator('input[name=password]').fill('example passphrase');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByText('Add your first file')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Add your first file')).toBeVisible();
   await page.getByLabel('Upload files').setInputFiles({
     name: 'hello.txt',
     buffer: Buffer.from('hello'),
@@ -94,6 +102,20 @@ test('cloud sign-in, protected upload, download and logout against a mock Supaba
   await page.getByRole('button', { name: 'Lock', exact: true }).click();
   await expect(page.getByLabel('Email')).toBeVisible();
   await expect.poll(() => loggedOut).toBeTruthy();
+  await page.reload();
+  await expect(page.getByLabel('Email')).toBeVisible();
+  await page.getByLabel('Email').fill('test@example.com');
+  await page.locator('input[name=password]').fill('example passphrase');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText('hello.txt', { exact: true })).toBeVisible();
+  await page.evaluate(() =>
+    localStorage.setItem('minicloud-cloud-v2-until', '1'),
+  );
+  await page.reload();
+  await expect(page.getByLabel('Email')).toBeVisible();
+  expect(
+    await page.evaluate(() => localStorage.getItem('minicloud-cloud-v2')),
+  ).toBeNull();
   expect(failures).toEqual([]);
 });
 
@@ -118,7 +140,9 @@ test('first-time cloud setup checks matching passwords and returns to login', as
   await page.locator('[name=password]').fill('test password only');
   await page.locator('[name=confirm]').fill('wrong');
   await page.getByText('Send confirmation email').click();
-  await expect(page.locator('form [role=alert]')).toContainText('Passwords do not match');
+  await expect(page.locator('form [role=alert]')).toContainText(
+    'Passwords do not match',
+  );
   expect(attempts).toBe(0);
   await page.locator('[name=confirm]').fill('test password only');
   await page.getByText('Send confirmation email').click();

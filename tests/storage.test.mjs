@@ -37,7 +37,7 @@ test('fresh signed previews expire in five minutes and errors fail closed', asyn
   );
 });
 
-test('client does not reintroduce shared or persistent login or public URLs', () => {
+test('client does not reintroduce shared login or public URLs', () => {
   const source = ['app/page.tsx', 'lib/supabase.ts', 'lib/files.mjs']
     .map((path) => readFileSync(path, 'utf8'))
     .join('\n');
@@ -45,7 +45,8 @@ test('client does not reintroduce shared or persistent login or public URLs', ()
     source,
     /getPublicUrl|localStorage|const PASSWORD|SERVICE_ROLE/,
   );
-  assert.match(source, /persistSession: false/);
+  assert.match(source, /persistSession: true/);
+  assert.match(source, /auth\.getUser/);
   assert.match(source, /auth\.signInWithPassword/);
 });
 
