@@ -82,3 +82,18 @@ hidden. An administrator should verify ownership, export via the Storage API and
 re-upload through the correct account. Compare content and counts before any
 cleanup. If rollout fails, take the app offline, keep the bucket private and
 retain the restrictive policies and backups. Never restore the public grants.
+
+## Optional single-owner enrollment
+
+For a fresh private project, an alternative to manually creating the account is
+to enforce an owner email allowlist in the database before allowing registration.
+Keep email confirmation required and anonymous authentication disabled. Verify
+the allowlist blocks unrelated addresses and set the Auth site URL to your
+production origin. Only then enable email signup and build with
+`NEXT_PUBLIC_MINICLOUD_SETUP=enabled`. This variable displays the setup form.
+The database restriction must remain in force independently of the UI.
+
+Choose **First time? Set up cloud access**, enter the approved email and a new
+password, and confirm the email you requested. Return to the same domain and
+sign in. Use **Device** to reopen an existing local vault. Enabling cloud
+access never transfers local files.

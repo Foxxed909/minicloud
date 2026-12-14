@@ -78,13 +78,11 @@ test('cloud sign-in, protected upload, download and logout against a mock Supaba
   await page.locator('input[name=password]').fill('example passphrase');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByText('Add your first file')).toBeVisible();
-  await page
-    .getByLabel('Upload files')
-    .setInputFiles({
-      name: 'hello.txt',
-      buffer: Buffer.from('hello'),
-      mimeType: 'text/plain',
-    });
+  await page.getByLabel('Upload files').setInputFiles({
+    name: 'hello.txt',
+    buffer: Buffer.from('hello'),
+    mimeType: 'text/plain',
+  });
   await expect(page.getByText('hello.txt', { exact: true })).toBeVisible();
   expect(details.account).toBe(uid);
   expect(details.object_id).toBe(id);
@@ -97,4 +95,36 @@ test('cloud sign-in, protected upload, download and logout against a mock Supaba
   await expect(page.getByLabel('Email')).toBeVisible();
   await expect.poll(() => loggedOut).toBeTruthy();
   expect(failures).toEqual([]);
+});
+
+test('first-time cloud setup checks matching passwords and returns to login', async ({
+  page,
+}) => {
+  test.skip(
+    process.env.NEXT_PUBLIC_MINICLOUD_SETUP !== 'enabled' ||
+      process.env.NEXT_PUBLIC_SUPABASE_URL !== 'https://mock.supabase.co',
+    'Mock setup build only',
+  );
+  let attempts = 0;
+  await page.route('https://mock.supabase.co/auth/v1/signup**', (route) => {
+    attempts++;
+    return route.fulfill({
+      json: { id: crypto.randomUUID(), email: 'owner@example.com' },
+    });
+  });
+  await page.goto('/');
+  await page.getByText('First time? Set up cloud access').click();
+  await page.getByLabel('Email').fill('owner@example.com');
+  await page.locator('[name=password]').fill('test password only');
+  await page.locator('[name=confirm]').fill('wrong');
+  await page.getByText('Send confirmation email').click();
+  await expect(page.locator('form [role=alert]')).toContainText('Passwords do not match');
+  expect(attempts).toBe(0);
+  await page.locator('[name=confirm]').fill('test password only');
+  await page.getByText('Send confirmation email').click();
+  await expect(page.getByText(/Check your email/)).toBeVisible();
+  await expect(page.locator('[name=password]')).toHaveValue('');
+  expect(attempts).toBe(1);
+  await page.getByRole('button', { name: 'Device', exact: true }).click();
+  await expect(page.getByText('Create your vault')).toBeVisible();
 });
