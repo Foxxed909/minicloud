@@ -1,10 +1,9 @@
+import { useDriveTheme } from './theme';
 import { useEffect, useRef, useState } from 'react';
 import {
   Archive,
   ArrowDownToLine,
   Check,
-  Sun,
-  Moon,
   Sparkle,
   ArrowUp,
   Ellipsis,
@@ -156,13 +155,7 @@ export default function Workspace({
   drive: Drive;
   lock: () => void;
 }) {
-  const [light, setLight] = useState(() => {
-    try {
-      return window.localStorage.getItem('minicloud-theme') === 'light';
-    } catch {
-      return false;
-    }
-  });
+  const { light, toggle } = useDriveTheme();
   const [expanded, setExpanded] = useState<string>();
   const [items, setItems] = useState<Item[]>([]);
   const [tab, setTab] = useState<Tab>('All files');
@@ -492,20 +485,7 @@ export default function Workspace({
           >
             <RefreshCw size={17} />
           </button>
-          <button
-            aria-label={light ? 'Dark mode' : 'Light mode'}
-            onClick={() => {
-              setLight(!light);
-              try {
-                window.localStorage.setItem(
-                  'minicloud-theme',
-                  light ? 'dark' : 'light',
-                );
-              } catch {}
-            }}
-          >
-            {light ? <Moon size={19} /> : <Sun size={19} />}
-          </button>
+          {toggle}
           <button onClick={lock} aria-label="Lock" title="Lock">
             <Lock size={17} /> <span>Lock</span>
           </button>

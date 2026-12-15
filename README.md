@@ -89,11 +89,14 @@ For a fresh private project, an alternative to manually creating the account is
 to enforce an owner email allowlist in the database before allowing registration.
 Keep email confirmation required and anonymous authentication disabled. Verify
 the allowlist blocks unrelated addresses and set the Auth site URL to your
-production origin. Only then enable email signup and build with
+production origin. Add the exact HTTPS root URL (including the trailing slash)
+to Supabase Auth Redirect URLs. Set `NEXT_PUBLIC_MINICLOUD_SITE_URL` to this
+same URL for custom domains. It defaults to `https://minicloud-nine.vercel.app/`.
+Only then enable email signup and build with
 `NEXT_PUBLIC_MINICLOUD_SETUP=enabled`. This variable displays the setup form.
 The database restriction must remain in force independently of the UI.
 
-Choose **First time? Set up cloud access**, enter the approved email and a new
+Choose **Create account**, enter the approved email and a new
 password, and confirm the email you requested. Return to the same domain and
 sign in. Use **Device** to reopen an existing local vault. Enabling cloud
 access never transfers local files.

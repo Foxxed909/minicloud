@@ -128,14 +128,32 @@ test('first-time cloud setup checks matching passwords and returns to login', as
     'Mock setup build only',
   );
   let attempts = 0;
+  await page.setViewportSize({ width: 320, height: 640 });
   await page.route('https://mock.supabase.co/auth/v1/signup**', (route) => {
+    expect(new URL(route.request().url()).searchParams.get('redirect_to')).toBe(
+      'https://minicloud-nine.vercel.app/',
+    );
     attempts++;
     return route.fulfill({
       json: { id: crypto.randomUUID(), email: 'owner@example.com' },
     });
   });
   await page.goto('/');
-  await page.getByText('First time? Set up cloud access').click();
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.getByRole('button', { name: 'Light mode' }).click();
+  await expect(page.getByRole('button', { name: 'Dark mode' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+  for (const action of ['Show', 'Hide']) {
+    await page
+      .getByRole('button', { name: action + ' password', exact: true })
+      .click();
+    await expect(page.locator('#password')).toHaveAttribute(
+      'type',
+      action === 'Show' ? 'text' : 'password',
+    );
+  }
   await page.getByLabel('Email').fill('owner@example.com');
   await page.locator('[name=password]').fill('test password only');
   await page.locator('[name=confirm]').fill('wrong');

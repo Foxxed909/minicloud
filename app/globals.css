@@ -163,169 +163,11 @@ form {
   display: flex;
   border-radius: 12px;
 }
-.landing {
-  min-height: 100svh;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 16px;
-}
-.welcome {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 24px 7%;
-  gap: 44px;
-}
-.login {
-  max-width: 405px;
-  width: 100%;
-  margin: auto;
-}
-.login h1 {
-  margin: 14px 0;
-}
-.login form {
-  margin: 26px 0 12px;
-}
-.login .switch {
-  margin-bottom: 30px;
-}
-.login .primary {
-  margin-top: 5px;
-}
-.import {
-  justify-content: center;
-  color: var(--purple);
-  padding: 10px;
-  border-radius: 10px;
-}
-.eyebrow,
-.caption span,
 .folders > small {
   font-size: 11px;
   letter-spacing: 0.13em;
   font-weight: 700;
   text-transform: uppercase;
-  color: var(--purple);
-}
-.art {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border-radius: 26px;
-  background:
-    radial-gradient(ellipse at 18% 4%, #f6eaff, transparent 50%),
-    radial-gradient(at 100% 50%, #9894ff, transparent 65%),
-    linear-gradient(160deg, #c7d7ff, #b9b4ff 60%, #7972e7);
-  display: grid;
-  place-items: center;
-}
-.art:before,
-.art:after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-}
-.art:before {
-  background-image: radial-gradient(#ffffff99 0.9px, transparent 1px);
-  background-size: 24px 24px;
-  opacity: 0.6;
-}
-.art:after {
-  background: linear-gradient(transparent 62%, #3327aa55);
-}
-.orbit {
-  position: absolute;
-  width: 125%;
-  aspect-ratio: 1;
-  border: 1px solid #ffffff80;
-  border-radius: 50%;
-  top: 45%;
-  transform: translateY(-50%);
-}
-.second {
-  width: 92%;
-}
-.orbit:before {
-  content: '';
-  position: absolute;
-  top: 18%;
-  left: 10.6%;
-  width: 18px;
-  height: 18px;
-  border-radius: 100%;
-  background: radial-gradient(at 30% 20%, white, #e0dcff 40%, #9289ef);
-  box-shadow: 0 7px 12px #42399a40;
-}
-.second:before {
-  left: auto;
-  right: 13.5%;
-  top: 83%;
-  width: 32px;
-  height: 32px;
-}
-.folder {
-  position: relative;
-  width: 53%;
-  max-width: 390px;
-  aspect-ratio: 1.36;
-  transform: translateY(-20%) rotate(-11deg) skewY(3deg);
-  filter: drop-shadow(-12px 34px 24px #3a2bab60);
-}
-.folder > *,
-.folder div:before {
-  position: absolute;
-  border-radius: 9% / 12%;
-}
-.folder div {
-  inset: 0;
-  background: linear-gradient(140deg, #5641c6, #332597);
-}
-.folder div:before {
-  content: '';
-  width: 47%;
-  height: 30%;
-  top: -12%;
-  left: 0;
-  background: #5540c4;
-  border-radius: 17px 26px 0 0;
-}
-.folder i,
-.folder b {
-  inset: -5% 8% 8%;
-  background: linear-gradient(145deg, #fff, #c4bbff);
-  box-shadow: 0 -4px 10px #37358429;
-  transform: rotate(9deg);
-}
-.folder b {
-  inset: 2% 5% 0;
-  transform: rotate(2deg);
-}
-.folder span {
-  inset: 15% -3% -2% 3%;
-  background: linear-gradient(145deg, #b4adff, #7567fa 55%, #5140c7);
-  color: #f2f0ff;
-  display: grid;
-  place-items: center;
-  transform: skewX(7deg);
-  box-shadow:
-    inset 2px 3px 4px #ffffff91,
-    inset -3px -6px 8px #4631b880,
-    0 5px 1px #4838bc;
-}
-.caption {
-  position: absolute;
-  bottom: 8%;
-  left: 9%;
-  color: white;
-}
-.caption span {
-  color: white;
-}
-.caption h2 {
-  font-size: clamp(30px, 4vw, 58px);
-  margin-top: 10px;
 }
 .shell {
   display: grid;
@@ -623,16 +465,8 @@ dialog form {
   min-height: 155px;
 }
 @media (max-width: 850px) {
-  .landing,
   .shell {
     display: block;
-  }
-  .art {
-    display: none;
-  }
-  .welcome {
-    padding: 15px 3%;
-    min-height: calc(100svh - 32px);
   }
   aside {
     position: static;
@@ -777,6 +611,7 @@ dialog form {
 }
 
 /* Drive themes */
+.landing,
 .shell {
   --surface: #fff;
   --base: #f8f8fc;
@@ -1202,5 +1037,276 @@ dialog form {
   }
   .shell .files {
     scroll-margin-bottom: 105px;
+  }
+}
+
+/* Access screens share the drive palette and theme setting. */
+.landing {
+  isolation: isolate;
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: minmax(460px, 46%) 1fr;
+  overflow: clip;
+}
+.welcome {
+  display: contents;
+}
+.authBar {
+  position: absolute;
+  top: 32px;
+  left: 4%;
+  right: 4%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 1;
+}
+.landing .themeToggle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.landing .brand span,
+.landing .primary {
+  background: linear-gradient(125deg, #907aff, #6247ee);
+  color: white;
+}
+.landing .brand {
+  font-size: 22px;
+}
+.landing .brand span {
+  padding: 6px;
+}
+.sky {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  color: #dcd7ff;
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(
+    ellipse at center,
+    #4e4396 0%,
+    #292453 33%,
+    #18182f 59%,
+    transparent 78%
+  );
+  overflow: hidden;
+}
+.sky:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(#aaa1f660 1px, transparent 1.2px) center/26px 26px;
+  mask-image: radial-gradient(ellipse, black, transparent 76%);
+}
+.sky svg {
+  width: min(100%, 800px);
+  filter: drop-shadow(0 24px 32px #25156f66);
+}
+.day .sky {
+  background: radial-gradient(ellipse, #cac1ff, #e6e5ff 45%, transparent 74%);
+  color: #7964eb;
+}
+.login {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  width: min(80%, 390px);
+  margin: 112px auto 86px;
+}
+.login h1 {
+  font-size: clamp(32px, 3.3vw, 48px);
+  letter-spacing: -0.055em;
+  line-height: 1.1;
+}
+.login > p {
+  margin: 10px 0 24px;
+  font-size: 16px;
+}
+.login .switch {
+  width: 100%;
+  margin: 0 0 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 4px;
+  border-radius: 16px;
+}
+.login .switch button {
+  flex: 1;
+  min-height: 40px;
+  border-radius: 12px;
+}
+.login .switch [aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--purple);
+}
+.day .login .switch {
+  background: #ebedf5;
+}
+.day .login .switch [aria-pressed='true'] {
+  background: white;
+}
+.login form {
+  gap: 18px;
+}
+.login .field {
+  display: grid;
+  gap: 7px;
+}
+.login label {
+  font-weight: 550;
+}
+.entry {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  padding: 0 6px 0 15px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--muted);
+  gap: 11px;
+}
+.entry:focus-within {
+  border-color: #9581ff;
+  box-shadow: 0 0 0 3px #967aff26;
+}
+.entry input {
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  padding: 0;
+  height: 52px;
+  min-width: 0;
+}
+.entry input::placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+.entry button {
+  width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+.entry button:focus-visible {
+  outline-offset: -3px;
+}
+.login .primary {
+  border-radius: 14px;
+  min-height: 52px;
+  font-size: 16px;
+  margin-top: 5px;
+  box-shadow:
+    0 6px 24px #6d50fe30,
+    inset 0 1px #ffffff40;
+}
+.login .primary:hover {
+  filter: brightness(1.1);
+}
+.login .import {
+  margin: 10px auto 0;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  color: var(--purple);
+  border-radius: 12px;
+}
+.login .error {
+  margin: 0;
+}
+.welcome > small {
+  position: absolute;
+  bottom: 28px;
+  left: 4%;
+  font-size: 12px;
+}
+@media (max-width: 850px) {
+  .landing {
+    display: block;
+    padding: 15px clamp(20px, 6vw, 48px) 24px;
+  }
+  .authBar {
+    position: relative;
+    inset: auto;
+    max-width: 480px;
+    margin: auto;
+  }
+  .landing .brand {
+    font-size: 20px;
+  }
+  .login {
+    width: 100%;
+    max-width: 410px;
+    margin: 0 auto;
+  }
+  .login h1 {
+    font-size: clamp(30px, 7.8vw, 38px);
+  }
+  .login > p {
+    margin: 5px 0 18px;
+    font-size: 15px;
+  }
+  .login form {
+    gap: 14px;
+  }
+  .login .switch {
+    margin-bottom: 16px;
+  }
+  .entry input {
+    height: 48px;
+  }
+  .login .primary {
+    min-height: 50px;
+  }
+  .welcome > small {
+    position: static;
+    justify-content: center;
+    margin: 22px auto 0;
+  }
+  .sky {
+    height: clamp(110px, 19svh, 195px);
+    margin: 0 -12vw 15px;
+    overflow: visible;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .sky svg {
+    height: 145%;
+    width: auto;
+    position: absolute;
+    filter: drop-shadow(0 10px 14px #25156f55);
+  }
+  .sky:before {
+    inset: -35% 0;
+    background-size: 18px 18px;
+  }
+  .landing .sky {
+    background: radial-gradient(ellipse closest-side, #9484ff42, transparent);
+    background-size: 100% 100%;
+    background-position: center;
+  }
+  .landing:has(input[name='confirm']) .sky {
+    height: clamp(74px, 11svh, 118px);
+  }
+}
+@media (max-width: 850px) and (max-height: 680px) {
+  .sky {
+    height: 85px;
+    margin-bottom: 10px;
+  }
+  .landing:has(input[name='confirm']) .sky {
+    height: 20px;
+    visibility: hidden;
+  }
+  .welcome > small {
+    margin-top: 10px;
   }
 }
