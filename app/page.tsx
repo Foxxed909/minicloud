@@ -8,6 +8,9 @@ import {
   HardDrive,
   KeyRound,
   LockKeyhole,
+  Eye,
+  EyeOff,
+  Mail,
   ShieldCheck,
 } from 'lucide-react';
 import { createStorageClient } from '@/lib/supabase';
@@ -18,7 +21,56 @@ import Workspace from './workspace';
 import { forget, idleLimit, remaining, touch } from '@/lib/session';
 import { Brand } from './brand';
 
+import { useDriveTheme } from './theme';
+import { Sky } from './sky';
+
+function Secret({
+  title,
+  name,
+  creating,
+  disabled,
+}: {
+  title: string;
+  name: string;
+  creating: boolean;
+  disabled: boolean;
+}) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="field">
+      <label htmlFor={name}>{title}</label>
+      <div className="entry">
+        <LockKeyhole size={17} />
+        <input
+          name={name}
+          id={name}
+          required
+          disabled={disabled}
+          type={visible ? 'text' : 'password'}
+          minLength={creating && name === 'password' ? 12 : 1}
+          autoComplete={creating ? 'new-password' : 'current-password'}
+          placeholder={
+            name === 'confirm'
+              ? 'Repeat to confirm'
+              : creating
+                ? 'At least 12 characters'
+                : 'Enter your ' + title.toLowerCase()
+          }
+        />
+        <button
+          type="button"
+          aria-label={(visible ? 'Hide ' : 'Show ') + title.toLowerCase()}
+          onClick={() => setVisible(!visible)}
+        >
+          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function Home() {
+  const { light, toggle } = useDriveTheme();
   const [client] = useState(createStorageClient);
   const [remote, setRemote] = useState(!!client);
   const [drive, setDrive] = useState<Drive>();
@@ -139,7 +191,11 @@ export default function Home() {
           const { error } = await client.auth.signUp({
             email: email.trim(),
             password,
-            options: { emailRedirectTo: window.location.origin + '/' },
+            options: {
+              emailRedirectTo:
+                process.env.NEXT_PUBLIC_MINICLOUD_SITE_URL ||
+                'https://minicloud-nine.vercel.app/',
+            },
           });
           if (error) {
             setError(
@@ -194,10 +250,40 @@ export default function Home() {
 
   if (drive) return <Workspace drive={drive} lock={lock} />;
   return (
-    <main className="landing">
+    <main className={light ? 'landing day' : 'landing night'}>
       <section className="welcome">
-        <Brand />
+        <div className="authBar">
+          <Brand />
+          {toggle}
+        </div>
+        <Sky />
         <div className="login">
+          <h1>
+            {remote
+              ? register
+                ? 'Create account'
+                : sent
+                  ? 'Check your email'
+                  : 'Welcome back'
+              : backup
+                ? 'Restore your vault'
+                : hasVault
+                  ? 'Unlock your vault'
+                  : 'Create your vault'}
+          </h1>
+          <p aria-live="polite">
+            {remote
+              ? register
+                ? 'Use the email invited to this private cloud.'
+                : sent
+                  ? 'Confirm your address, then sign in here.'
+                  : 'Sign in to your private cloud.'
+              : backup
+                ? backup.name
+                : hasVault
+                  ? 'Unlock the files saved in this browser.'
+                  : 'Files stay in this browser. Save a backup before switching devices.'}
+          </p>
           {client && (
             <div className="switch">
               <button
@@ -226,81 +312,44 @@ export default function Home() {
               </button>
             </div>
           )}
-          <div className="eyebrow">
-            <LockKeyhole size={14} />{' '}
-            {remote ? 'Private cloud' : 'Encrypted device vault'}
-          </div>
-          <h1>
-            {remote
-              ? register
-                ? 'Set up cloud access'
-                : 'Welcome back'
-              : backup
-                ? 'Restore your vault'
-                : hasVault
-                  ? 'Unlock your vault'
-                  : 'Create your vault'}
-          </h1>
-          <p>
-            {remote
-              ? register
-                ? 'Use the email authorized for this private drive.'
-                : sent
-                  ? 'Check your email for the confirmation link. After confirming, return here to sign in.'
-                  : 'Sign in with your Minicloud account.'
-              : backup
-                ? backup.name
-                : hasVault
-                  ? 'Your files are stored in this browser on this device.'
-                  : 'Files stay in this browser. Save an encrypted backup before clearing site data or switching devices.'}
-          </p>
           <form
             method="post"
             key={String(remote) + String(!!backup) + String(register)}
             onSubmit={submit}
           >
             {remote && (
-              <label>
-                Email
-                <input
-                  type="email"
-                  required
-                  autoComplete="username"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </label>
+              <div className="field">
+                <label htmlFor="email">Email</label>
+                <div className="entry">
+                  <Mail size={18} />
+                  <input
+                    placeholder="you@example.com"
+                    id="email"
+                    type="email"
+                    required
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={email}
+                    disabled={busy}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+              </div>
             )}
-            <label>
-              {remote ? 'Password' : 'Passphrase'}
-              <input
-                name="password"
-                type="password"
-                required
-                minLength={creating || register ? 12 : 1}
-                autoComplete={
-                  creating || register ? 'new-password' : 'current-password'
-                }
-                placeholder={
-                  creating || register
-                    ? 'At least 12 characters'
-                    : '••••••••••••'
-                }
-              />
-            </label>
+            <Secret
+              title={remote ? 'Password' : 'Passphrase'}
+              name="password"
+              creating={creating || register}
+              disabled={busy}
+            />
             {(creating || register) && (
-              <label>
-                {register ? 'Confirm password' : 'Confirm passphrase'}
-                <input
-                  name="confirm"
-                  type="password"
-                  required
-                  autoComplete="new-password"
-                  placeholder={
-                    register ? 'Repeat your password' : 'Repeat your passphrase'
-                  }
-                />
-              </label>
+              <Secret
+                title={register ? 'Confirm password' : 'Confirm passphrase'}
+                name="confirm"
+                creating
+                disabled={busy}
+              />
             )}
             {creating && (
               <small>
@@ -333,20 +382,22 @@ export default function Home() {
               <ArrowRight size={18} />
             </button>
           </form>
-          {remote && process.env.NEXT_PUBLIC_MINICLOUD_SETUP === 'enabled' && (
-            <button
-              type="button"
-              className="import"
-              disabled={busy}
-              onClick={() => {
-                setRegister(!register);
-                setError('');
-                setSent(false);
-              }}
-            >
-              {register ? 'Back to sign in' : 'First time? Set up cloud access'}
-            </button>
-          )}
+          {remote &&
+            !sent &&
+            process.env.NEXT_PUBLIC_MINICLOUD_SETUP === 'enabled' && (
+              <button
+                type="button"
+                className="import"
+                disabled={busy}
+                onClick={() => {
+                  setRegister(!register);
+                  setError('');
+                  setSent(false);
+                }}
+              >
+                {register ? 'Back to sign in' : 'Create account'}
+              </button>
+            )}
           {!remote &&
             hasVault === false &&
             (backup ? (
@@ -375,22 +426,6 @@ export default function Home() {
         <small>
           <ShieldCheck size={16} /> Locks after 15 minutes of inactivity
         </small>
-      </section>
-      <section className="art" aria-hidden="true">
-        <div className="orbit" />
-        <div className="orbit second" />
-        <div className="folder">
-          <div />
-          <i />
-          <b />
-          <span>
-            <Cloud size={76} strokeWidth={1.6} />
-          </span>
-        </div>
-        <div className="caption">
-          <span>MINICLOUD &nbsp; / &nbsp; 02</span>
-          <h2>Space of your own.</h2>
-        </div>
       </section>
     </main>
   );
