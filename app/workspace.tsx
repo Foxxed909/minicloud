@@ -3,7 +3,11 @@ import {
   Archive,
   ArrowDownToLine,
   Check,
-  ChevronRight,
+  Sun,
+  Moon,
+  Sparkle,
+  ArrowUp,
+  Ellipsis,
   CircleAlert,
   Cloud,
   Download,
@@ -152,6 +156,14 @@ export default function Workspace({
   drive: Drive;
   lock: () => void;
 }) {
+  const [light, setLight] = useState(() => {
+    try {
+      return window.localStorage.getItem('minicloud-theme') === 'light';
+    } catch {
+      return false;
+    }
+  });
+  const [expanded, setExpanded] = useState<string>();
   const [items, setItems] = useState<Item[]>([]);
   const [tab, setTab] = useState<Tab>('All files');
   const [folder, setFolder] = useState('');
@@ -360,9 +372,15 @@ export default function Workspace({
     setDialog(undefined);
   }
 
+  const first =
+    !items.length &&
+    tab === 'All files' &&
+    !query &&
+    !folder &&
+    filter === 'All types';
   return (
     <div
-      className="shell"
+      className={light ? 'shell day' : 'shell night'}
       onDragOver={(e) => {
         e.preventDefault();
         if (tab !== 'Trash' && !busy) setDrag(true);
@@ -410,7 +428,7 @@ export default function Workspace({
         </nav>
         <section className="folders">
           <small>Folders</small>
-          {!folders.length && <p>Use Move on a file to create a folder.</p>}
+
           {folders.map((path) => (
             <button
               key={path}
@@ -461,7 +479,7 @@ export default function Workspace({
             <input
               type="search"
               aria-label="Search files"
-              placeholder="Search files and folders"
+              placeholder="Search files"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -474,20 +492,33 @@ export default function Workspace({
           >
             <RefreshCw size={17} />
           </button>
-          <button onClick={lock}>
-            <Lock size={16} /> Lock
+          <button
+            aria-label={light ? 'Dark mode' : 'Light mode'}
+            onClick={() => {
+              setLight(!light);
+              try {
+                window.localStorage.setItem(
+                  'minicloud-theme',
+                  light ? 'dark' : 'light',
+                );
+              } catch {}
+            }}
+          >
+            {light ? <Moon size={19} /> : <Sun size={19} />}
+          </button>
+          <button onClick={lock} aria-label="Lock" title="Lock">
+            <Lock size={17} /> <span>Lock</span>
           </button>
         </header>
         <div className="heading">
           <div>
-            <small>
-              {drive.local ? 'Device vault' : 'Private cloud'}
-              <ChevronRight size={14} />
-              {shown.length} {shown.length === 1 ? 'file' : 'files'}
-            </small>
             <h1>{folder || tab}</h1>
+            <small>
+              {shown.length} {shown.length === 1 ? 'file' : 'files'} ·{' '}
+              {format(used)} stored
+            </small>
           </div>
-          {tab !== 'Trash' && (
+          {!first && tab !== 'Trash' && (
             <button
               className="primary"
               disabled={!!busy}
@@ -508,51 +539,53 @@ export default function Workspace({
             }}
           />
         </div>
-        <div className="tools">
-          <select
-            aria-label="File type"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          >
-            {[
-              'All types',
-              'Images',
-              'Documents',
-              'Audio',
-              'Video',
-              'Other',
-            ].map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-          <select
-            aria-label="Sort files"
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-          >
-            {['Newest', 'Oldest', 'Name', 'Largest'].map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-          <div className="switch">
-            <button
-              title="List"
-              aria-label="List"
-              aria-pressed={!grid}
-              onClick={() => setGrid(false)}
+        {!first && (
+          <div className="tools">
+            <select
+              aria-label="File type"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
             >
-              <List size={17} />
-            </button>
-            <button
-              title="Grid"
-              aria-label="Grid"
-              aria-pressed={grid}
-              onClick={() => setGrid(true)}
+              {[
+                'All types',
+                'Images',
+                'Documents',
+                'Audio',
+                'Video',
+                'Other',
+              ].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Sort files"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
             >
-              <LayoutGrid size={17} />
-            </button>
+              {['Newest', 'Oldest', 'Name', 'Largest'].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+            <div className="switch">
+              <button
+                title="List"
+                aria-label="List"
+                aria-pressed={!grid}
+                onClick={() => setGrid(false)}
+              >
+                <List size={17} />
+              </button>
+              <button
+                title="Grid"
+                aria-label="Grid"
+                aria-pressed={grid}
+                onClick={() => setGrid(true)}
+              >
+                <LayoutGrid size={17} />
+              </button>
+            </div>
           </div>
-        </div>
+        )}
         <div role="status">
           {(busy || notice) && (
             <small className="status">
@@ -568,8 +601,27 @@ export default function Workspace({
           </p>
         )}
         {!shown.length && !busy && !error && (
-          <section className="empty">
-            <UploadCloud size={50} />
+          <section className={first ? 'empty debut' : 'empty'}>
+            {first ? (
+              <div className="scene" aria-hidden="true">
+                <div className="rings" />
+                <Sparkle className="spark one" size={22} />
+                <Sparkle className="spark two" size={13} />
+                <div className="stack">
+                  <i />
+                  <b />
+                  <span>
+                    <Cloud size={50} strokeWidth={1.7} />
+                  </span>
+                </div>
+              </div>
+            ) : tab === 'Starred' ? (
+              <Star size={38} />
+            ) : tab === 'Trash' ? (
+              <Trash2 size={38} />
+            ) : (
+              <Search size={38} />
+            )}
             <h2>
               {query || filter !== 'All types'
                 ? 'No matches'
@@ -588,8 +640,24 @@ export default function Workspace({
                   ? 'Deleted files appear here until you remove them permanently.'
                   : tab === 'Starred'
                     ? 'Star files to keep them handy.'
-                    : 'Drop files here or use Upload. Up to 50 MiB each.'}
+                    : first
+                      ? drive.local
+                        ? 'Keep files encrypted in this browser.'
+                        : 'Access your files from any device.'
+                      : 'Use Upload to add a file.'}
             </p>
+            {first && (
+              <>
+                <button
+                  className="primary launch"
+                  onClick={() => input.current?.click()}
+                >
+                  <ArrowUp size={20} />
+                  Upload files
+                </button>
+                <small>Up to 50 MiB per file</small>
+              </>
+            )}
             {(query || filter !== 'All types' || folder) && (
               <button onClick={() => navigate(tab)}>Clear filters</button>
             )}
@@ -604,13 +672,28 @@ export default function Workspace({
               >
                 <Tile drive={drive} item={item} />
                 <span>
-                  <b>{item.name}</b>
+                  <b>
+                    {item.starred && (
+                      <Star size={13} fill="#efb134" stroke="none" />
+                    )}{' '}
+                    {item.name}
+                  </b>
                   <small>
                     {item.folder ? item.folder + ' · ' : ''}
                     {format(item.size)} ·{' '}
                     {new Date(item.uploadedAt).toLocaleDateString()}
                   </small>
                 </span>
+              </button>
+              <button
+                className="more"
+                aria-label={'Actions for ' + item.name}
+                aria-expanded={expanded === item.id}
+                onClick={() =>
+                  setExpanded(expanded === item.id ? undefined : item.id)
+                }
+              >
+                <Ellipsis size={21} />
               </button>
               <div className="actions">
                 {(!item.trashed
@@ -661,7 +744,10 @@ export default function Workspace({
                     key={label}
                     className={label === 'Unstar' ? 'gold' : ''}
                     disabled={!!busy}
-                    onClick={click}
+                    onClick={() => {
+                      setExpanded(undefined);
+                      click();
+                    }}
                   >
                     <Glyph size={17} />
                   </button>

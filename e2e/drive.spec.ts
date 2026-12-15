@@ -89,13 +89,11 @@ test('phone grid, image preview and long filenames fit', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await create(page);
   const buffer = await page.screenshot();
-  await page
-    .getByLabel('Upload files')
-    .setInputFiles({
-      name: 'a'.repeat(140) + '.png',
-      mimeType: 'image/png',
-      buffer,
-    });
+  await page.getByLabel('Upload files').setInputFiles({
+    name: 'a'.repeat(140) + '.png',
+    mimeType: 'image/png',
+    buffer,
+  });
   await page.getByTitle('Grid').click();
   await page.locator('article .title').click();
   await expect(page.locator('dialog img')).toBeVisible();
@@ -111,13 +109,11 @@ test('offline reload can reopen encrypted data without caching files', async ({
   context,
 }) => {
   await create(page);
-  await page
-    .getByLabel('Upload files')
-    .setInputFiles({
-      name: 'offline.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('offline data'),
-    });
+  await page.getByLabel('Upload files').setInputFiles({
+    name: 'offline.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('offline data'),
+  });
   await expect(page.getByText('offline.txt')).toBeVisible();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -146,4 +142,41 @@ test('offline reload can reopen encrypted data without caching files', async ({
   await page.locator('[name=password]').fill(pass);
   await page.getByText('Unlock vault', { exact: true }).click();
   await expect(page.getByText('offline.txt')).toBeVisible();
+});
+
+test('phone drive keeps upload accessible, collapses actions and switches themes', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 716 });
+  await create(page);
+  await expect(page.locator('.tools')).toHaveCount(0);
+  await expect(page.locator('.launch')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('navigation')).toBeInViewport({ ratio: 1 });
+  const color = () =>
+    page
+      .locator('.shell')
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+  const night = await color();
+  await page.getByRole('button', { name: 'Light mode' }).click();
+  expect(await color()).not.toEqual(night);
+  await page.getByRole('button', { name: 'Dark mode' }).click();
+  expect(await color()).toEqual(night);
+  const picker = page.waitForEvent('filechooser');
+  await page.locator('.launch').click();
+  await (
+    await picker
+  ).setFiles({
+    name: 'notes.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('mobile'),
+  });
+  await expect(page.locator('.actions')).toBeHidden();
+  await page.getByRole('button', { name: 'Actions for notes.txt' }).click();
+  await page.getByTitle('Star', { exact: true }).click();
+  await expect(page.locator('.actions')).toBeHidden();
+  await page.locator('nav').getByText('Starred').click();
+  await expect(page.getByText('notes.txt', { exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
 });
